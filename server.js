@@ -1552,7 +1552,14 @@ const COSMETICS = {
     xmas:    { name: 'Weihnachtsbaum', icon: '🎄', price: 350 },
     snowman: { name: 'Schneemann', icon: '⛄', price: 300 },
     scarf:   { name: 'Winterschal', icon: '🧣', price: 280 },
-    santa:   { name: 'Weihnachtsmann', icon: '🎅', price: 400 }
+    santa:   { name: 'Weihnachtsmann', icon: '🎅', price: 400 },
+    witch:   { name: 'Hexenhut', icon: '🧹', price: 450 },
+    viking:  { name: 'Wikingerhelm', icon: '⚔️', price: 500 },
+    moon:    { name: 'Mondsichel', icon: '🌙', price: 420 },
+    star:    { name: 'Sternenkrone', icon: '🌟', price: 650 },
+    bone:    { name: 'Skelettmaske', icon: '💀', price: 480 },
+    ninja:   { name: 'Ninja-Stirnband', icon: '🥋', price: 380 },
+    angel:   { name: 'Engelsflügel', icon: '👼', price: 550 }
   }
 };
 const PETS = {
