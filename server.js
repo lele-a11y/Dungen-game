@@ -1517,7 +1517,10 @@ const ACHIEVEMENTS = [
   { id: 'pk200', name: 'Kampfeslust', desc: '200 Spieler besiegen', stat: 'pvpKills', thr: 200, gold: 6000 },
   { id: 'c500', name: 'Schatzkönig', desc: '500 Truhen öffnen', stat: 'chests', thr: 500, gold: 8000 },
   { id: 'r25', name: 'Raid-Legende', desc: '25 Raid-Bosse besiegen', stat: 'raidKills', thr: 25, gold: 20000 },
-  { id: 'g500k', name: 'Weltklasse', desc: '500000 Gold verdienen', stat: 'goldEarned', thr: 500000, gold: 12000 }
+  { id: 'g500k', name: 'Weltklasse', desc: '500000 Gold verdienen', stat: 'goldEarned', thr: 500000, gold: 12000 },
+  { id: 'st50', name: 'Heißer Lauf', desc: 'Eine 50er-Kill-Serie', stat: 'streak', thr: 50, gold: 1500 },
+  { id: 'st100', name: 'Todeswelle', desc: 'Eine 100er-Kill-Serie', stat: 'streak', thr: 100, gold: 5000 },
+  { id: 'st250', name: 'Maschinengewehr', desc: 'Eine 250er-Kill-Serie', stat: 'streak', thr: 250, gold: 15000 }
 ];
 const ACH_IDS = new Set(ACHIEVEMENTS.map(a => a.id));
 const COSMETICS = {
