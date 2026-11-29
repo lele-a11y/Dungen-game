@@ -563,7 +563,7 @@ const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck
 const DONATE_LINKS = { kofi: '' };
 // Discord-Einladungslink (z.B. 'https://discord.gg/xyz') – wird im Spiel angezeigt, sobald gesetzt.
 const DISCORD_INVITE = 'https://discord.gg/xe793t62a2';
-const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch', bow: 'verbeugt sich', clap: 'klatscht', hug: 'umarmt' };
+const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch', bow: 'verbeugt sich', clap: 'klatscht', hug: 'umarmt', point: 'zeigt', no: 'schüttelt den Kopf', yes: 'nickt' };
 function dailyDealKey() {
   const day = Math.floor(Date.now() / 86400000);
   const keys = Object.keys(SHOP_ITEMS);
@@ -3339,6 +3339,16 @@ io.on('connection', (socket) => {
       return notice(p, `Dein Name ist jetzt ${nn}.`);
     }
     if (text === '/help' || text === '/hilfe') { return notice(p, 'Chat: /nick Name · /me Aktion · /roll · /flip · /time · /stats · Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute /bow /clap /hug · /top · /gc = Gildenchat'); }
+    if (text.startsWith('/duel ')) {
+      const tn = text.slice(6).trim().toLowerCase();
+      const target = Object.values(players).find(o => o && o.id !== p.id && o.username && (o.name.toLowerCase() === tn || o.username === tn));
+      if (!target) return notice(p, 'Spieler nicht gefunden.');
+      if (p.dead || target.dead) return notice(p, 'Ein Toter kann nicht duellieren.');
+      if (p.zone === 'raid' || target.zone === 'raid' || p.zone === 'bossroom' || target.zone === 'bossroom') return notice(p, 'In diesem Bereich ist kein Duell möglich.');
+      duelRequests[target.id] = { fromId: p.id, expiresAt: Date.now() + 30000 };
+      io.to(target.id).emit('duelIncoming', { fromId: p.id, fromName: p.name });
+      return notice(p, `⚔️ Duell-Anfrage an ${target.name} gesendet.`);
+    }
     if (text === '/top' || text === '/rangliste') {
       const top = Object.values(players).filter(o => o && o.username).sort((a, b) => (b.level - a.level) || (b.season.points - a.season.points)).slice(0, 5);
       if (!top.length) return;
