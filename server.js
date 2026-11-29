@@ -428,7 +428,10 @@ const DUNGEON_TIER_DEFS = [
     theme: { wall: '#2e1a1a', wallTop: '#180d0d', floorA: '#120a0a', floorB: '#170d0d' } },
   { key: 'tier9', name: 'Höllenschlund', minLevel: 95, gen: { type: 'maze', cols: 100, rows: 24 }, monsterMult: 19, dmgMult: 7.5, lootMult: 8,
     pool: [['seelenfresser', 3], ['sensenmann', 3], ['doomHerald', 3], ['voidStalker', 2], ['obsidianKnight', 2]],
-    theme: { wall: '#1c0f2e', wallTop: '#0e0818', floorA: '#0d0716', floorB: '#140a20' } }
+    theme: { wall: '#1c0f2e', wallTop: '#0e0818', floorA: '#0d0716', floorB: '#140a20' } },
+  { key: 'tier10', name: 'Abgrund der Qualen', minLevel: 110, gen: { type: 'maze', cols: 110, rows: 26 }, monsterMult: 23, dmgMult: 8.5, lootMult: 10,
+    pool: [['seelenfresser', 4], ['doomHerald', 3], ['sensenmann', 3], ['voidStalker', 3], ['demon', 2]],
+    theme: { wall: '#2e0a0a', wallTop: '#150505', floorA: '#0f0404', floorB: '#180707' } }
 ];
 const DUNGEON_TIERS = {};
 const FEATURES = {};   // zone -> { vaults, secrets, trapMap }
@@ -1496,7 +1499,12 @@ const ACHIEVEMENTS = [
   { id: 'g200k', name: 'Millionär', desc: '200000 Gold verdienen', stat: 'goldEarned', thr: 200000, gold: 8000 },
   { id: 's5', name: 'Geheimnisjäger', desc: '5 Geheimräume entdecken', stat: 'secrets', thr: 5, gold: 1500 },
   { id: 'v6', name: 'Bankknacker', desc: '6 Tresore öffnen', stat: 'vaults', thr: 6, gold: 1200 },
-  { id: 'd50', name: 'Organisiert', desc: '50 Dinge im Depot einlagern', stat: 'deposits', thr: 50, gold: 400 }
+  { id: 'd50', name: 'Organisiert', desc: '50 Dinge im Depot einlagern', stat: 'deposits', thr: 50, gold: 400 },
+  { id: 'q100', name: 'Quest-Meister', desc: '100 Quests erledigen', stat: 'questsDone', thr: 100, gold: 3000 },
+  { id: 'pk200', name: 'Kampfeslust', desc: '200 Spieler besiegen', stat: 'pvpKills', thr: 200, gold: 6000 },
+  { id: 'c500', name: 'Schatzkönig', desc: '500 Truhen öffnen', stat: 'chests', thr: 500, gold: 8000 },
+  { id: 'r25', name: 'Raid-Legende', desc: '25 Raid-Bosse besiegen', stat: 'raidKills', thr: 25, gold: 20000 },
+  { id: 'g500k', name: 'Weltklasse', desc: '500000 Gold verdienen', stat: 'goldEarned', thr: 500000, gold: 12000 }
 ];
 const ACH_IDS = new Set(ACHIEVEMENTS.map(a => a.id));
 const COSMETICS = {
@@ -1850,7 +1858,7 @@ setInterval(() => {
 
 // ---------------- Statuseffekte, Dungeon-Bosse, Zufallsereignisse ----------------
 const EFFECT_MS = { slow: 3000, poison: 5000, burn: 4000 };
-const TIER_BOSS_NAMES = { tier1: 'Moosriese', tier2: 'Minenwächter', tier3: 'Knochenfürst', tier4: 'Frostkoloss', tier5: 'Magmatitan', tier6: 'Abgrundherrscher', tier7: 'Obsidianfürst', tier8: 'Aschenfürst', tier9: 'Höllenfürst' };
+const TIER_BOSS_NAMES = { tier1: 'Moosriese', tier2: 'Minenwächter', tier3: 'Knochenfürst', tier4: 'Frostkoloss', tier5: 'Magmatitan', tier6: 'Abgrundherrscher', tier7: 'Obsidianfürst', tier8: 'Aschenfürst', tier9: 'Höllenfürst', tier10: 'Abgrundfürst' };
 const TIER_BOSS_INTERVAL_MS = 8 * 60 * 1000;
 const tierBosses = {};
 const tierBossNextAt = {};
@@ -2051,6 +2059,7 @@ const BOSS_SPECIALS = {
   tier7: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
   tier8: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
   tier9: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
+  tier10: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
   bossroom: ['summon', 'fan', 'enrage', 'volley'],
   raid: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal']
 };
@@ -2061,6 +2070,7 @@ const BOSS_FAN = {
   tier7: { effect: 'burn', color: '#ff5d8a' },
   tier8: { effect: 'burn', color: '#ffb03c' },
   tier9: { effect: 'burn', color: '#c77dff' },
+  tier10: { effect: 'poison', color: '#ff3c5d' },
   raid: { effect: 'burn', color: '#c77dff' }
 };
 const BOSS_ADD_MAX = 8;
@@ -3303,6 +3313,7 @@ io.on('connection', (socket) => {
       saveAccountProgress(p);
       return notice(p, `Dein Name ist jetzt ${nn}.`);
     }
+    if (text === '/help' || text === '/hilfe') { return notice(p, 'Chat: /nick Name · /me Aktion · /roll · /flip · /time · /stats · Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute'); }
     if (text === '/roll') { io.emit('chat', { name: p.name, text: 'würfelt ' + (1 + Math.floor(Math.random() * 100)) + '!' }); return; }
     if (text === '/time') { io.emit('chat', { name: p.name, text: 'es ist ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }); return; }
     if (text === '/me') { return notice(p, 'Nutze /me <Aktion>, z.B. /me lacht.'); }
