@@ -1066,6 +1066,7 @@ function applyPvpDamage(target, dmg, attacker) {
   if (target.hp <= 0 && !target.dead) {
     target.dead = true;
     target.deadBy = attacker && attacker !== target ? attacker.name : 'einem Spieler';
+    target.killStreak = 0;
     io.to(target.id).emit('died', { by: target.deadBy });
     setTimeout(() => respawnPlayer(target), 2000);
     if (attacker && attacker !== target) { attacker.stats.pvpKills++; addSeasonPoints(attacker, 5); questProgress(attacker, 'pvp', 1); checkAchievements(attacker); }
@@ -1200,6 +1201,14 @@ function onMonsterKilled(m, killer) {
     const essAmount = m.type === 'boss' ? 25 : Math.max(1, Math.round(Math.pow(m.mult || 1, 0.7)));
     grantXp(killer, xpAmount);
     killer.stats.kills++;
+    killer.killStreak = (killer.killStreak || 0) + 1;
+    if (killer.killStreak % 10 === 0) {
+      const bonus = 20 * killer.killStreak;
+      killer.gold += bonus;
+      killer.stats.goldEarned += bonus;
+      notice(killer, `🔥 ${killer.killStreak}er-Serie! +${bonus} Gold`);
+      if (killer.killStreak % 50 === 0) io.emit('announcement', `🔥 ${killer.name} hat eine ${killer.killStreak}er-Kill-Serie!`);
+    }
     if (m.type === 'boss') { killer.stats.bossKills++; addSeasonPoints(killer, 15); }
     killer.essence += essAmount;
     shareWithParty(killer, m, xpAmount, essAmount);
@@ -1882,6 +1891,7 @@ function damagePlayer(target, dmg, src) {
     target.dead = true;
     target.fx = {};
     target.deadBy = src || null;
+    target.killStreak = 0;
     io.to(target.id).emit('died', { by: src || null });
     setTimeout(() => respawnPlayer(target), 3000);
   }
