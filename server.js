@@ -33,6 +33,29 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Ko-fi-Spenden-Webhook: setzt supporter:true auf dem Account (Username = Ko-fi-Name oder E-Mail-Präfix)
+const KOFI_WEBHOOK_TOKEN = process.env.KOFI_WEBHOOK_TOKEN || '';
+app.post('/api/kofi-webhook', express.json(), async (req, res) => {
+  if (!KOFI_WEBHOOK_TOKEN) return res.status(404).end();
+  const d = req.body || {};
+  if (d.verification_token !== KOFI_WEBHOOK_TOKEN) return res.status(403).end();
+  res.status(200).end('ok');
+  if (d.type !== 'Donation' || !accountsCol) return;
+  const candidates = [d.from_name, d.email ? String(d.email).split('@')[0] : '']
+    .map(s => String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)).filter(u => u.length >= 3);
+  for (const username of candidates) {
+    const r = await accountsCol.updateOne({ username }, { $set: { supporter: true } });
+    if (!r.modifiedCount && !r.matchedCount) continue;
+    const t = findOnline(username);
+    if (t) {
+      t.role = roleFor(t.username, { supporter: true });
+      notice(t, '☕ Danke für deine Spende! Du bist jetzt Supporter!');
+      io.emit('announcement', `☕ ${t.name} ist jetzt Supporter!`);
+    }
+    break;
+  }
+});
+
 // ---------------- Datenbank (Accounts / dauerhafter Fortschritt) ----------------
 const MONGO_URI = process.env.MONGO_URI || '';
 let accountsCol = null;
@@ -66,7 +89,7 @@ async function createAccount(username, passwordHash, cls) {
   const doc = {
     username, passwordHash, cls,
     level: 1, xp: 0, gold: 0, potions: 1, speedPotions: 0,
-    upgDmg: 0, upgHp: 0, upgSpeed: 0, upgLuck: 0, quests: [],
+    upgDmg: 0, upgHp: 0, upgSpeed: 0, upgLuck: 0, upgMagnet: 0, quests: [],
     inventory: [], equipment: {}, skills: {}, essence: 0, cosmetics: {}, pet: null,
     stats: {}, achievements: [], daily: {}, friends: [], guild: null,
     keys: 0, prestige: 0, season: { id: '', points: 0 }, week: { id: '', points: 0 }, bossBest: {},
@@ -84,11 +107,11 @@ async function saveAccountProgress(p) {
       { username: p.username },
       { $set: {
         level: p.level, xp: p.xp, gold: p.gold, potions: p.potions, speedPotions: p.speedPotions, cls: p.cls,
-        upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, quests: p.quests || [],
+        upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0, quests: p.quests || [],
         inventory: p.inventory || [], equipment: p.equipment || {}, skills: p.skills || {}, essence: p.essence || 0,
         cosmetics: p.cosmetics || {}, pet: p.pet || null, stats: p.stats || {}, achievements: p.achievements || [], daily: p.daily || {}, friends: p.friends || [], guild: p.guild || null, displayName: p.name || p.username,
         keys: p.keys || 0, prestige: p.prestige || 0, season: p.season || { id: '', points: 0 },
-        week: p.week || { id: '', points: 0 }, bossBest: p.bossBest || {},
+        week: p.week || { id: '', points: 0 }, bossBest: p.bossBest || {}, fortuneDay: p.fortuneDay || '',
         storage: p.storage || { items: [], gold: 0, essence: 0, potions: 0, speedPotions: 0 },
         dailyQuest: p.dailyQuest || null
       } }
@@ -402,7 +425,13 @@ const DUNGEON_TIER_DEFS = [
     theme: { wall: '#23232c', wallTop: '#121218', floorA: '#0c0c11', floorB: '#101017' } },
   { key: 'tier8', name: 'Aschenthron', minLevel: 80, gen: { type: 'rooms', gridW: 16, gridH: 4, cellSize: 15 }, monsterMult: 15, dmgMult: 6.5, lootMult: 6.5,
     pool: [['sensenmann', 3], ['obsidianKnight', 3], ['doomHerald', 3], ['voidStalker', 2], ['demon', 2]],
-    theme: { wall: '#2e1a1a', wallTop: '#180d0d', floorA: '#120a0a', floorB: '#170d0d' } }
+    theme: { wall: '#2e1a1a', wallTop: '#180d0d', floorA: '#120a0a', floorB: '#170d0d' } },
+  { key: 'tier9', name: 'Höllenschlund', minLevel: 95, gen: { type: 'maze', cols: 100, rows: 24 }, monsterMult: 19, dmgMult: 7.5, lootMult: 8,
+    pool: [['seelenfresser', 3], ['sensenmann', 3], ['doomHerald', 3], ['voidStalker', 2], ['obsidianKnight', 2]],
+    theme: { wall: '#1c0f2e', wallTop: '#0e0818', floorA: '#0d0716', floorB: '#140a20' } },
+  { key: 'tier10', name: 'Abgrund der Qualen', minLevel: 110, gen: { type: 'maze', cols: 110, rows: 26 }, monsterMult: 23, dmgMult: 8.5, lootMult: 10,
+    pool: [['seelenfresser', 4], ['doomHerald', 3], ['sensenmann', 3], ['voidStalker', 3], ['demon', 2]],
+    theme: { wall: '#2e0a0a', wallTop: '#150505', floorA: '#0f0404', floorB: '#180707' } }
 ];
 const DUNGEON_TIERS = {};
 const FEATURES = {};   // zone -> { vaults, secrets, trapMap }
@@ -455,7 +484,8 @@ const TOWN_NPCS = [
   { id: 'rebirth', name: 'Meister der Wiedergeburt', icon: '⭐', panel: 'rebirth', ...tileCenter(20, 5) },
   { id: 'craft',   name: 'Werkstatt',           icon: '🔨', panel: 'craft',   ...tileCenter(20, 18) },
   { id: 'joker',   name: 'Gaukler Finn',        icon: '🤡', panel: 'buff',    ...tileCenter(35, 11) },
-  { id: 'depot',   name: 'Verwalterin Lyra',    icon: '📦', panel: 'depot',   ...tileCenter(26, 11) }
+  { id: 'depot',   name: 'Verwalterin Lyra',    icon: '📦', panel: 'depot',   ...tileCenter(26, 11) },
+  { id: 'fortune', name: 'Wahrsagerin Zora',    icon: '🔮', panel: 'fortune', ...tileCenter(14, 11) }
 ];
 
 function mapFor(zone) {
@@ -524,15 +554,16 @@ const SHOP_ITEMS = {
   dmg: { label: '⚔️ Waffe schärfen (+2 Schaden)', cat: 'upgrades', baseCost: 25, scale: 20, maxCount: 10 },
   hp: { label: '🛡️ Rüstung verstärken (+15 max. HP)', cat: 'upgrades', baseCost: 25, scale: 20, maxCount: 10 },
   speed: { label: '👢 Leichtere Stiefel (+Tempo)', cat: 'upgrades', baseCost: 30, scale: 25, maxCount: 5 },
-  luck: { label: '🍀 Glücksstein (+seltenere Beute)', cat: 'upgrades', baseCost: 40, scale: 30, maxCount: 8 }
+  luck: { label: '🍀 Glücksstein (+seltenere Beute)', cat: 'upgrades', baseCost: 40, scale: 30, maxCount: 8 },
+  magnet: { label: '🧲 Größerer Magnet (+15 Einsammelradius)', cat: 'upgrades', baseCost: 60, scale: 45, maxCount: 5 }
 };
-const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck' };
+const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet' };
 // Trinkgeld-Link: hier die eigene Ko-fi-URL eintragen (z.B. 'https://ko-fi.com/name').
 // Solange leer, wird die Trinkgeld-Sektion im Shop ausgeblendet.
 const DONATE_LINKS = { kofi: '' };
 // Discord-Einladungslink (z.B. 'https://discord.gg/xyz') – wird im Spiel angezeigt, sobald gesetzt.
 const DISCORD_INVITE = 'https://discord.gg/xe793t62a2';
-const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt' };
+const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch', bow: 'verbeugt sich', clap: 'klatscht', hug: 'umarmt' };
 function dailyDealKey() {
   const day = Math.floor(Date.now() / 86400000);
   const keys = Object.keys(SHOP_ITEMS);
@@ -573,6 +604,7 @@ const MONSTER_TYPES = {
   obsidianKnight: { name: 'Obsidianritter', hp: 340, dmg: 46, speed: 1.0, xp: 170, range: 36, cooldown: 1100, color: '#3d3d52', radius: 17, effect: 'slow' },
   voidStalker:   { name: 'Nichtshetzer', hp: 150, dmg: 30, speed: 1.9, xp: 120, range: 30, cooldown: 800, color: '#5a2a7a', radius: 12, effect: 'poison' },
   doomHerald:    { name: 'Unheilbote', hp: 210, dmg: 38, speed: 0.9, xp: 155, range: 290, cooldown: 2100, color: '#8a1f1f', radius: 14, effect: 'burn', ranged: { speed: 5, life: 85, color: '#ff4d4d' } },
+  seelenfresser: { name: 'Seelenfresser', hp: 420, dmg: 64, speed: 1.5, xp: 260, range: 36, cooldown: 950, color: '#2a0f3d', radius: 16, effect: 'burn' },
   raidboss: { name: 'Weltenfresser', hp: 1, dmg: 38, speed: 1.1, xp: 0, range: 58, cooldown: 1000, color: '#7d3cff', radius: 44 },
   boss:   { name: 'Dungeon-Wächter', hp: 900, dmg: 22, speed: 1.0, xp: 400, range: 48, cooldown: 1100, color: '#c0392b', radius: 26 }
 };
@@ -1034,6 +1066,8 @@ function applyPvpDamage(target, dmg, attacker) {
   if (target.hp <= 0 && !target.dead) {
     target.dead = true;
     target.deadBy = attacker && attacker !== target ? attacker.name : 'einem Spieler';
+    target.killStreak = 0;
+    target.stats.streak = 0;
     io.to(target.id).emit('died', { by: target.deadBy });
     setTimeout(() => respawnPlayer(target), 2000);
     if (attacker && attacker !== target) { attacker.stats.pvpKills++; addSeasonPoints(attacker, 5); questProgress(attacker, 'pvp', 1); checkAchievements(attacker); }
@@ -1048,7 +1082,10 @@ function resolveDuel(loser, winner) {
   w.duelWith = null;
   const bonus = 100 + loser.level * 15;
   w.gold += bonus;
+  w.stats.duelWins = (w.stats.duelWins || 0) + 1;
   grantXp(w, 150 + loser.level * 20);
+  addSeasonPoints(w, 10);
+  checkAchievements(w);
   io.emit('announcement', `⚔️ ${w.name} hat ${loser.name} im Duell besiegt!`);
   notice(w, `🏆 Duell gewonnen! +${bonus} Gold`);
   notice(loser, '💀 Duell verloren.');
@@ -1165,6 +1202,15 @@ function onMonsterKilled(m, killer) {
     const essAmount = m.type === 'boss' ? 25 : Math.max(1, Math.round(Math.pow(m.mult || 1, 0.7)));
     grantXp(killer, xpAmount);
     killer.stats.kills++;
+    killer.killStreak = (killer.killStreak || 0) + 1;
+    killer.stats.streak = killer.killStreak;
+    if (killer.killStreak % 10 === 0) {
+      const bonus = 20 * killer.killStreak;
+      killer.gold += bonus;
+      killer.stats.goldEarned += bonus;
+      notice(killer, `🔥 ${killer.killStreak}er-Serie! +${bonus} Gold`);
+      if (killer.killStreak % 50 === 0) io.emit('announcement', `🔥 ${killer.name} hat eine ${killer.killStreak}er-Kill-Serie!`);
+    }
     if (m.type === 'boss') { killer.stats.bossKills++; addSeasonPoints(killer, 15); }
     killer.essence += essAmount;
     shareWithParty(killer, m, xpAmount, essAmount);
@@ -1259,7 +1305,7 @@ function useAbility(p) {
 }
 
 // ---------------- Quests ----------------
-const MONSTER_NAMES_PL = { goblin: 'Goblins', ork: 'Orks', slime: 'Schleime', bat: 'Fledermäuse', skeleton: 'Skelette', troll: 'Trolle', demon: 'Dämonen', archer: 'Bogenschützen', caster: 'Hexer', spitter: 'Säurespucker', obsidianKnight: 'Obsidianritter', voidStalker: 'Nichtshetzer', doomHerald: 'Unheilboten', sensenmann: 'Sensenmänner' };
+const MONSTER_NAMES_PL = { goblin: 'Goblins', ork: 'Orks', slime: 'Schleime', bat: 'Fledermäuse', skeleton: 'Skelette', troll: 'Trolle', demon: 'Dämonen', archer: 'Bogenschützen', caster: 'Hexer', spitter: 'Säurespucker', obsidianKnight: 'Obsidianritter', voidStalker: 'Nichtshetzer', doomHerald: 'Unheilboten', sensenmann: 'Sensenmänner', seelenfresser: 'Seelenfresser' };
 const QUEST_TYPES = ['kill', 'killType', 'chest', 'gold', 'boss', 'pvp'];
 const QUEST_COUNT = 3;
 
@@ -1441,6 +1487,8 @@ const ACHIEVEMENTS = [
   { id: 'p1', name: 'Gladiator I', desc: '1 Spieler in der Arena besiegen', stat: 'pvpKills', thr: 1, gold: 100 },
   { id: 'p10', name: 'Gladiator II', desc: '10 Spieler in der Arena besiegen', stat: 'pvpKills', thr: 10, gold: 800 },
   { id: 'p50', name: 'Gladiator III', desc: '50 Spieler in der Arena besiegen', stat: 'pvpKills', thr: 50, gold: 4000 },
+  { id: 'd1', name: 'Duellant', desc: '1 Duell gewinnen', stat: 'duelWins', thr: 1, gold: 150 },
+  { id: 'd10', name: 'Duellmeister', desc: '10 Duelle gewinnen', stat: 'duelWins', thr: 10, gold: 1200 },
   { id: 'c10', name: 'Schatzsucher I', desc: '10 Truhen öffnen', stat: 'chests', thr: 10, gold: 100 },
   { id: 'c100', name: 'Schatzsucher II', desc: '100 Truhen öffnen', stat: 'chests', thr: 100, gold: 1000 },
   { id: 'q10', name: 'Auftragsheld I', desc: '10 Quests erledigen', stat: 'questsDone', thr: 10, gold: 150 },
@@ -1456,13 +1504,19 @@ const ACHIEVEMENTS = [
   { id: 'r10', name: 'Raid-Veteran', desc: '10 Raid-Bosse besiegen', stat: 'raidKills', thr: 10, gold: 8000 },
   { id: 'pr1', name: 'Wiedergeboren', desc: 'Die Wiedergeburt abschließen', stat: 'prestige', thr: 1, gold: 2000 },
   { id: 'l75', name: 'Hochburgbezwinger', desc: 'Level 75 erreichen', stat: 'level', thr: 75, gold: 6000 },
+  { id: 'l100', name: 'Legende', desc: 'Level 100 erreichen', stat: 'level', thr: 100, gold: 10000 },
   { id: 'k25000', name: 'Vernichter', desc: '25000 Monster besiegen', stat: 'kills', thr: 25000, gold: 12000 },
   { id: 'b100', name: 'Legendärer Jäger', desc: '100 Bosse besiegen', stat: 'bossKills', thr: 100, gold: 15000 },
   { id: 'c250', name: 'Kistenkönig', desc: '250 Truhen öffnen', stat: 'chests', thr: 250, gold: 5000 },
   { id: 'g200k', name: 'Millionär', desc: '200000 Gold verdienen', stat: 'goldEarned', thr: 200000, gold: 8000 },
   { id: 's5', name: 'Geheimnisjäger', desc: '5 Geheimräume entdecken', stat: 'secrets', thr: 5, gold: 1500 },
   { id: 'v6', name: 'Bankknacker', desc: '6 Tresore öffnen', stat: 'vaults', thr: 6, gold: 1200 },
-  { id: 'd50', name: 'Organisiert', desc: '50 Dinge im Depot einlagern', stat: 'deposits', thr: 50, gold: 400 }
+  { id: 'd50', name: 'Organisiert', desc: '50 Dinge im Depot einlagern', stat: 'deposits', thr: 50, gold: 400 },
+  { id: 'q100', name: 'Quest-Meister', desc: '100 Quests erledigen', stat: 'questsDone', thr: 100, gold: 3000 },
+  { id: 'pk200', name: 'Kampfeslust', desc: '200 Spieler besiegen', stat: 'pvpKills', thr: 200, gold: 6000 },
+  { id: 'c500', name: 'Schatzkönig', desc: '500 Truhen öffnen', stat: 'chests', thr: 500, gold: 8000 },
+  { id: 'r25', name: 'Raid-Legende', desc: '25 Raid-Bosse besiegen', stat: 'raidKills', thr: 25, gold: 20000 },
+  { id: 'g500k', name: 'Weltklasse', desc: '500000 Gold verdienen', stat: 'goldEarned', thr: 500000, gold: 12000 }
 ];
 const ACH_IDS = new Set(ACHIEVEMENTS.map(a => a.id));
 const COSMETICS = {
@@ -1493,7 +1547,11 @@ const COSMETICS = {
     pumpkin: { name: 'Kürbis', icon: '🎃', price: 300 },
     halo:    { name: 'Heiligenschein', icon: '😇', price: 250 },
     crown2:  { name: 'Goldene Krone', icon: '💛', price: 800 },
-    wizard2: { name: 'Runehut', icon: '🔮', price: 500 }
+    wizard2: { name: 'Runehut', icon: '🔮', price: 500 },
+    xmas:    { name: 'Weihnachtsbaum', icon: '🎄', price: 350 },
+    snowman: { name: 'Schneemann', icon: '⛄', price: 300 },
+    scarf:   { name: 'Winterschal', icon: '🧣', price: 280 },
+    santa:   { name: 'Weihnachtsmann', icon: '🎅', price: 400 }
   }
 };
 const PETS = {
@@ -1580,7 +1638,7 @@ function profileFromAccount(a) {
     const it = sanitizeItem(a.equipment && a.equipment[slot]);
     equipment[slot] = it && it.slot === slot ? it : null;
   }
-  const stats = { kills: 0, bossKills: 0, pvpKills: 0, chests: 0, goldEarned: 0, questsDone: 0, vaults: 0, secrets: 0, raidKills: 0, deposits: 0 };
+  const stats = { kills: 0, bossKills: 0, pvpKills: 0, duelWins: 0, chests: 0, goldEarned: 0, questsDone: 0, vaults: 0, secrets: 0, raidKills: 0, deposits: 0 };
   for (const k in stats) stats[k] = Math.max(0, Number(a.stats && a.stats[k]) || 0);
   const owned = { color: [], hat: [] };
   for (const kind of ['color', 'hat']) {
@@ -1601,6 +1659,7 @@ function profileFromAccount(a) {
     guild: typeof a.guild === 'string' ? a.guild.slice(0, 40) : null,
     friends: (Array.isArray(a.friends) ? a.friends : []).filter(x => typeof x === 'string' && x.length >= 3 && x.length <= 20).slice(0, 50),
     daily: { last: a.daily && typeof a.daily.last === 'string' ? a.daily.last : '', streak: Math.max(0, Number(a.daily && a.daily.streak) || 0) },
+    fortuneDay: typeof a.fortuneDay === 'string' ? a.fortuneDay : '',
     dailyQuest: sanitizeDailyQuest(a.dailyQuest),
     keys: Math.max(0, Math.min(99, Number(a.keys) || 0)),
     prestige: Math.max(0, Math.min(PRESTIGE_MAX, Number(a.prestige) || 0)),
@@ -1770,6 +1829,15 @@ function notifyFriendsOf(p, text) {
     if (f.id !== p.id && f.friends.includes(p.username)) { if (text) notice(f, text); sendFriends(f); }
   }
 }
+const BAD_WORDS = ['hurensohn', 'hurensoh', 'fotze', 'wichser', 'wichs', 'arschloch', 'scheisse', 'scheiße', 'schwuchtel', 'kanake', 'negger', 'hurensohn', 'fick dich', 'verpiss', 'pimmel'];
+function cleanChat(text) {
+  let t = String(text);
+  for (const w of BAD_WORDS) {
+    const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    t = t.replace(re, m => '*'.repeat(m.length));
+  }
+  return t;
+}
 function chatAllowed(p) {
   const now = Date.now();
   if (now - (p.lastChatAt || 0) < 1200) { notice(p, 'Nicht so schnell schreiben.'); return false; }
@@ -1811,7 +1879,7 @@ setInterval(() => {
 
 // ---------------- Statuseffekte, Dungeon-Bosse, Zufallsereignisse ----------------
 const EFFECT_MS = { slow: 3000, poison: 5000, burn: 4000 };
-const TIER_BOSS_NAMES = { tier1: 'Moosriese', tier2: 'Minenwächter', tier3: 'Knochenfürst', tier4: 'Frostkoloss', tier5: 'Magmatitan', tier6: 'Abgrundherrscher', tier7: 'Obsidianfürst', tier8: 'Aschenfürst' };
+const TIER_BOSS_NAMES = { tier1: 'Moosriese', tier2: 'Minenwächter', tier3: 'Knochenfürst', tier4: 'Frostkoloss', tier5: 'Magmatitan', tier6: 'Abgrundherrscher', tier7: 'Obsidianfürst', tier8: 'Aschenfürst', tier9: 'Höllenfürst', tier10: 'Abgrundfürst' };
 const TIER_BOSS_INTERVAL_MS = 8 * 60 * 1000;
 const tierBosses = {};
 const tierBossNextAt = {};
@@ -1825,6 +1893,8 @@ function damagePlayer(target, dmg, src) {
     target.dead = true;
     target.fx = {};
     target.deadBy = src || null;
+    target.killStreak = 0;
+    target.stats.streak = 0;
     io.to(target.id).emit('died', { by: src || null });
     setTimeout(() => respawnPlayer(target), 3000);
   }
@@ -2011,6 +2081,8 @@ const BOSS_SPECIALS = {
   tier6: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
   tier7: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
   tier8: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
+  tier9: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
+  tier10: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal'],
   bossroom: ['summon', 'fan', 'enrage', 'volley'],
   raid: ['summon', 'fan', 'rockfall', 'enrage', 'volley', 'heal']
 };
@@ -2020,6 +2092,8 @@ const BOSS_FAN = {
   tier6: { effect: 'poison', color: '#8fff6b' },
   tier7: { effect: 'burn', color: '#ff5d8a' },
   tier8: { effect: 'burn', color: '#ffb03c' },
+  tier9: { effect: 'burn', color: '#c77dff' },
+  tier10: { effect: 'poison', color: '#ff3c5d' },
   raid: { effect: 'burn', color: '#c77dff' }
 };
 const BOSS_ADD_MAX = 8;
@@ -2164,13 +2238,13 @@ async function loadGuild(key) {
 }
 async function saveGuild(g) {
   const b = guildBank(g);
-  if (guildsCol) await guildsCol.updateOne({ key: g.key }, { $set: { name: g.name, tag: g.tag, leader: g.leader, members: g.members, xp: g.xp || 0, level: guildLevel(g), bank: { items: b.items, gold: b.gold } } });
+  if (guildsCol) await guildsCol.updateOne({ key: g.key }, { $set: { name: g.name, tag: g.tag, leader: g.leader, members: g.members, xp: g.xp || 0, level: guildLevel(g), color: g.color || null, bank: { items: b.items, gold: b.gold } } });
 }
 function guildOnline(g) { return g.members.map(u => findOnline(u)).filter(Boolean); }
 function sendGuild(p) {
   const g = p.guild && guildCache.get(p.guild);
   io.to(p.id).emit('guild', g ? {
-    name: g.name, tag: g.tag, leader: g.leader, you: p.username,
+    name: g.name, tag: g.tag, leader: g.leader, you: p.username, color: g.color || null,
     level: guildLevel(g), xp: g.xp || 0,
     members: g.members.map(u => { const o = findOnline(u); return { username: u, online: !!o, name: o ? o.name : null, level: o ? o.level : null }; })
   } : null);
@@ -2311,6 +2385,7 @@ io.on('connection', (socket) => {
         upgHp: account.upgHp || 0,
         upgSpeed: account.upgSpeed || 0,
         upgLuck: account.upgLuck || 0,
+        upgMagnet: account.upgMagnet || 0,
         isAdmin: ADMIN_USERNAMES.has(username),
         role: roleFor(username, account),
         abilityReadyAt: 0,
@@ -2828,7 +2903,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p || !msg || !p.partyId) return;
     if (!chatAllowed(p)) return;
-    const text = String(msg).slice(0, 80);
+    const text = cleanChat(String(msg).slice(0, 80));
     for (const m of partyMembers(p)) io.to(m.id).emit('chat', { name: '[Gruppe] ' + p.name, text });
   });
 
@@ -2979,7 +3054,8 @@ io.on('connection', (socket) => {
     if (await guildsCol.findOne({ key })) return notice(p, 'Diesen Gildennamen gibt es schon.');
     if (await guildsCol.findOne({ tag })) return notice(p, 'Dieses Kürzel ist schon vergeben.');
     if (p.guild || !players[socket.id]) return;
-    const g = { key, name, tag, leader: p.username, members: [p.username], createdAt: new Date() };
+    const g = { key, name, tag, leader: p.username, members: [p.username], createdAt: new Date(),
+      color: (d && typeof d.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.color)) ? d.color : null };
     try { await guildsCol.insertOne(g); } catch (err) { return notice(p, 'Die Gilde konnte nicht gegründet werden.'); }
     guildCache.set(key, g);
     p.gold -= GUILD_COST;
@@ -3076,7 +3152,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     const g = p && p.guild && guildCache.get(p.guild);
     if (!g || !msg || !chatAllowed(p)) return;
-    const text = String(msg).slice(0, 80);
+    const text = cleanChat(String(msg).slice(0, 80));
     for (const o of guildOnline(g)) io.to(o.id).emit('chat', { name: '[Gilde] ' + p.name, text });
   });
 
@@ -3206,6 +3282,34 @@ io.on('connection', (socket) => {
     io.emit('emote', { name: p.name, text: txt });
   });
 
+  // ---- Wahrsagerin Zora: einmal pro Tag ein Glueckssegen ----
+  socket.on('fortuneBuff', () => {
+    const p = players[socket.id];
+    if (!p || p.dead || p.zone !== 'town') return;
+    const today = new Date().toDateString();
+    if (p.fortuneDay === today) return notice(p, '🔮 Zora: „Das Schicksal hat heute schon für dich gesprochen."');
+    p.fortuneDay = today;
+    saveAccountProgress(p);
+    const roll = Math.random();
+    if (roll < 0.2) {
+      p.hp = p.maxHp;
+      notice(p, '🔮 Zora: „Die Karten zeigen Heilung." — vollständig geheilt!');
+    } else if (roll < 0.4) {
+      p.gold += 150;
+      notice(p, '🔮 Zora: „Reichtum naht." — 150 Gold!');
+    } else if (roll < 0.6) {
+      p.essence += 20;
+      notice(p, '🔮 Zora: „Uralte Magie." — 20 Essenz!');
+    } else if (roll < 0.8) {
+      p.critUntil = Date.now() + 90000;
+      notice(p, '🔮 Zora: „Das Schwert ist dein Freund." — 90s Garantie-Krit!');
+    } else {
+      p.potions += 3; p.speedPotions += 2;
+      notice(p, '🔮 Zora: „Vorräte für die Reise." — 3 Heil- + 2 Tempo-Tränke!');
+    }
+    io.to(p.id).emit('abilityFx', { type: 'nova', x: p.x, y: p.y, r: 70, zone: p.zone });
+  });
+
   socket.on('setMagnet', (on) => {
     const p = players[socket.id];
     if (p) p.magnet = !!on;
@@ -3233,9 +3337,19 @@ io.on('connection', (socket) => {
       saveAccountProgress(p);
       return notice(p, `Dein Name ist jetzt ${nn}.`);
     }
+    if (text === '/help' || text === '/hilfe') { return notice(p, 'Chat: /nick Name · /me Aktion · /roll · /flip · /time · /stats · Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute /bow /clap /hug · /top · /gc = Gildenchat'); }
+    if (text === '/top' || text === '/rangliste') {
+      const top = Object.values(players).filter(o => o && o.username).sort((a, b) => (b.level - a.level) || (b.season.points - a.season.points)).slice(0, 5);
+      if (!top.length) return;
+      io.emit('chat', { name: '🏆 Rangliste', text: top.map((o, i) => `${i + 1}. ${o.name} (Lv ${o.level})`).join(' · ') });
+      return;
+    }
     if (text === '/roll') { io.emit('chat', { name: p.name, text: 'würfelt ' + (1 + Math.floor(Math.random() * 100)) + '!' }); return; }
+    if (text === '/time') { io.emit('chat', { name: p.name, text: 'es ist ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }); return; }
+    if (text === '/me') { return notice(p, 'Nutze /me <Aktion>, z.B. /me lacht.'); }
+    if (text.startsWith('/me ')) { const act = text.slice(4).trim().slice(0, 60); if (act) io.emit('chat', { name: p.name, text: '*' + act + '*' }); return; }
     if (text === '/flip') { io.emit('chat', { name: p.name, text: 'wirft eine Münze: ' + (Math.random() < 0.5 ? 'Kopf!' : 'Zahl!') }); return; }
-    io.emit('chat', { name: p.name, text });
+    io.emit('chat', { name: p.name, text: cleanChat(text) });
   });
 
   // ---- Gildenbank: gemeinsames Lager fuer alle Gildenmitglieder ----
@@ -3517,7 +3631,7 @@ function tick() {
     for (const iid in items) {
       const it = items[iid];
       if ((it.zone || DEFAULT_TIER_KEY) !== p.zone) continue;
-      if (dist(p.x, p.y, it.x, it.y) < (p.magnet ? 70 : 20)) {
+      if (dist(p.x, p.y, it.x, it.y) < (p.magnet ? 70 : 20) + 15 * (p.upgMagnet || 0)) {
         if (it.type === 'gold') { const g = Math.round(it.amount * goldBonus(p)); p.gold += g; p.stats.goldEarned += g; questProgress(p, 'gold', g); checkAchievements(p); }
         else if (it.type === 'potion') p.potions += 1;
         delete items[iid];
@@ -3645,6 +3759,7 @@ function leanOf(p) {
     pet: p.pet, px: p.petPos ? Math.round(p.petPos.x) : null, py: p.petPos ? Math.round(p.petPos.y) : null,
     fx: fxFlags(p),
     tag: p.guildTag || null,
+    guildColor: (p.guild && guildCache.get(p.guild) && guildCache.get(p.guild).color) || null,
     role: p.role || null,
     prestige: p.prestige || 0,
     party: p.partyId || null,
@@ -3655,7 +3770,7 @@ function fullOf(p) {
   return Object.assign(leanOf(p), {
     xp: p.xp, xpNext: p.xpNext, gold: p.gold, potions: p.potions, speedPotions: p.speedPotions,
     speedBoostUntil: p.speedBoostUntil, abilityReadyAt: p.abilityReadyAt || 0, essence: p.essence, critUntil: p.critUntil || 0,
-    upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0,
+    upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0,
     keys: p.keys || 0, ability2ReadyAt: p.ability2ReadyAt || 0, guardUntil: p.guardUntil || 0, seasonPts: p.season ? p.season.points : 0,
     bossBest: p.bossBest || {}
   });
