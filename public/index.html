@@ -2011,7 +2011,7 @@ function sendChatText(ct) {
   if (emoteKey) { socket.emit('emote', emoteKey.slice(1)); return; }
   if (ct.toLowerCase() === '/stats' && profile) {
     const s = profile.stats || {};
-    addChat(`⚔️ ${s.kills || 0} Monster · 👑 ${s.bossKills || 0} Bosse · 🥊 ${s.pvpKills || 0} PvP · 📦 ${s.chests || 0} Truhen · 🏅 ${(profile.achievements || []).length}/${DEFS.achievements.length} Erfolge`);
+    addChat(`⚔️ ${s.kills || 0} Monster · 👑 ${s.bossKills || 0} Bosse · 🥊 ${s.pvpKills || 0} PvP · ⚔️ ${s.duelWins || 0} Duelle · 📦 ${s.chests || 0} Truhen · 🏅 ${(profile.achievements || []).length}/${DEFS.achievements.length} Erfolge`);
     return;
   }
   if (ct.startsWith('/gc ')) { if (ct.slice(4).trim()) socket.emit('guildChat', ct.slice(4).trim()); }
@@ -2079,6 +2079,11 @@ function addChat(text) {
 const TAU = Math.PI * 2;
 const ROLE_COLORS = { owner: '#ffd24d', admin: '#ff6b6b', mod: '#c678dd', supporter: '#4fc3f7' };
 const ROLE_LABELS = { owner: '👑 Owner', admin: '🛡 Admin', mod: '⭐ Mod', supporter: '☕ Supporter' };
+function guildColor(tag) {
+  let h = 0;
+  for (let i = 0; i < tag.length; i++) h = (h * 31 + tag.charCodeAt(i)) >>> 0;
+  return `hsl(${h % 360}, 75%, 72%)`;
+}
 let gfxHigh = true;
 try { const gSaved = localStorage.getItem('dungeonGfx'); gfxHigh = gSaved ? gSaved !== 'low' : !isTouchDevice; } catch (err) { gfxHigh = !isTouchDevice; }
 function updateGfxBtn() { document.getElementById('menuOptionGfx').textContent = gfxHigh ? '🎨 Grafik: Hoch' : '🎨 Grafik: Niedrig (schneller)'; }
@@ -2267,7 +2272,8 @@ function drawHero(p, sx, sy, s, t) {
   if (p.role && ROLE_LABELS[p.role]) {
     outlinedText(ROLE_LABELS[p.role], sx, by - (p.hat ? 38 : 27), ROLE_COLORS[p.role], 'bold 9px Verdana');
   }
-  outlinedText((p.prestige ? '★' + p.prestige + ' ' : '') + (p.tag ? '[' + p.tag + '] ' : '') + p.name + '  Lv' + p.level, sx, by - (p.hat ? 26 : 17), p.id === myId ? '#ffe9a8' : '#ffffff', 'bold 11px Verdana');
+  const nameCol = p.id === myId ? '#ffe9a8' : (p.tag ? guildColor(p.tag) : '#ffffff');
+  outlinedText((p.prestige ? '★' + p.prestige + ' ' : '') + (p.tag ? '[' + p.tag + '] ' : '') + p.name + '  Lv' + p.level, sx, by - (p.hat ? 26 : 17), nameCol, 'bold 11px Verdana');
   hpBar(sx - 16, by + 15, 32, 4, p.hp / p.maxHp);
 }
 

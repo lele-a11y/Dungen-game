@@ -33,6 +33,29 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Ko-fi-Spenden-Webhook: setzt supporter:true auf dem Account (Username = Ko-fi-Name oder E-Mail-Präfix)
+const KOFI_WEBHOOK_TOKEN = process.env.KOFI_WEBHOOK_TOKEN || '';
+app.post('/api/kofi-webhook', express.json(), async (req, res) => {
+  if (!KOFI_WEBHOOK_TOKEN) return res.status(404).end();
+  const d = req.body || {};
+  if (d.verification_token !== KOFI_WEBHOOK_TOKEN) return res.status(403).end();
+  res.status(200).end('ok');
+  if (d.type !== 'Donation' || !accountsCol) return;
+  const candidates = [d.from_name, d.email ? String(d.email).split('@')[0] : '']
+    .map(s => String(s || '').toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20)).filter(u => u.length >= 3);
+  for (const username of candidates) {
+    const r = await accountsCol.updateOne({ username }, { $set: { supporter: true } });
+    if (!r.modifiedCount && !r.matchedCount) continue;
+    const t = findOnline(username);
+    if (t) {
+      t.role = roleFor(t.username, { supporter: true });
+      notice(t, '☕ Danke für deine Spende! Du bist jetzt Supporter!');
+      io.emit('announcement', `☕ ${t.name} ist jetzt Supporter!`);
+    }
+    break;
+  }
+});
+
 // ---------------- Datenbank (Accounts / dauerhafter Fortschritt) ----------------
 const MONGO_URI = process.env.MONGO_URI || '';
 let accountsCol = null;
@@ -3250,6 +3273,7 @@ io.on('connection', (socket) => {
       return notice(p, `Dein Name ist jetzt ${nn}.`);
     }
     if (text === '/roll') { io.emit('chat', { name: p.name, text: 'würfelt ' + (1 + Math.floor(Math.random() * 100)) + '!' }); return; }
+    if (text === '/time') { io.emit('chat', { name: p.name, text: 'es ist ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }); return; }
     if (text === '/me') { return notice(p, 'Nutze /me <Aktion>, z.B. /me lacht.'); }
     if (text.startsWith('/me ')) { const act = text.slice(4).trim().slice(0, 60); if (act) io.emit('chat', { name: p.name, text: '*' + act + '*' }); return; }
     if (text === '/flip') { io.emit('chat', { name: p.name, text: 'wirft eine Münze: ' + (Math.random() < 0.5 ? 'Kopf!' : 'Zahl!') }); return; }
