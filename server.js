@@ -1818,6 +1818,15 @@ function notifyFriendsOf(p, text) {
     if (f.id !== p.id && f.friends.includes(p.username)) { if (text) notice(f, text); sendFriends(f); }
   }
 }
+const BAD_WORDS = ['hurensohn', 'hurensoh', 'fotze', 'wichser', 'wichs', 'arschloch', 'scheisse', 'scheiße', 'schwuchtel', 'kanake', 'negger', 'hurensohn', 'fick dich', 'verpiss', 'pimmel'];
+function cleanChat(text) {
+  let t = String(text);
+  for (const w of BAD_WORDS) {
+    const re = new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    t = t.replace(re, m => '*'.repeat(m.length));
+  }
+  return t;
+}
 function chatAllowed(p) {
   const now = Date.now();
   if (now - (p.lastChatAt || 0) < 1200) { notice(p, 'Nicht so schnell schreiben.'); return false; }
@@ -2881,7 +2890,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p || !msg || !p.partyId) return;
     if (!chatAllowed(p)) return;
-    const text = String(msg).slice(0, 80);
+    const text = cleanChat(String(msg).slice(0, 80));
     for (const m of partyMembers(p)) io.to(m.id).emit('chat', { name: '[Gruppe] ' + p.name, text });
   });
 
@@ -3130,7 +3139,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     const g = p && p.guild && guildCache.get(p.guild);
     if (!g || !msg || !chatAllowed(p)) return;
-    const text = String(msg).slice(0, 80);
+    const text = cleanChat(String(msg).slice(0, 80));
     for (const o of guildOnline(g)) io.to(o.id).emit('chat', { name: '[Gilde] ' + p.name, text });
   });
 
@@ -3327,7 +3336,7 @@ io.on('connection', (socket) => {
     if (text === '/me') { return notice(p, 'Nutze /me <Aktion>, z.B. /me lacht.'); }
     if (text.startsWith('/me ')) { const act = text.slice(4).trim().slice(0, 60); if (act) io.emit('chat', { name: p.name, text: '*' + act + '*' }); return; }
     if (text === '/flip') { io.emit('chat', { name: p.name, text: 'wirft eine Münze: ' + (Math.random() < 0.5 ? 'Kopf!' : 'Zahl!') }); return; }
-    io.emit('chat', { name: p.name, text });
+    io.emit('chat', { name: p.name, text: cleanChat(text) });
   });
 
   // ---- Gildenbank: gemeinsames Lager fuer alle Gildenmitglieder ----
