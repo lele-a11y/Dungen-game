@@ -2637,7 +2637,7 @@ function ensureVignette() {
 function updateBossHud(s, me) {
   const el = document.getElementById('bossHud');
   if (!el) return;
-  const boss = (s.monsters || []).find(m => (m.type === 'boss' || m.type === 'raidboss') && m.maxHp);
+  const boss = (s.monsters || []).find(m => m.type === 'boss' && m.maxHp); // raidboss hat eigene Leiste (#raidBar)
   if (boss && me && !me.dead) {
     el.style.display = 'block';
     document.getElementById('bossHudTxt').textContent = '👑 ' + (boss.name || 'Boss') + (boss.enraged ? ' 😡' : '');
