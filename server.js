@@ -1556,7 +1556,8 @@ const COSMETICS = {
 };
 const PETS = {
   wolf: { name: 'Wolf', icon: '🐺', cost: 400, cd: 1100 },
-  cat:  { name: 'Katze', icon: '🐱', cost: 900, cd: 800 }
+  cat:  { name: 'Katze', icon: '🐱', cost: 900, cd: 800 },
+  eule: { name: 'Eule', icon: '🦉', cost: 1500, cd: 600 }
 };
 const SKILL_RESET_COST = 200;
 const CLIENT_DEFS = {
