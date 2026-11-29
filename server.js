@@ -89,7 +89,7 @@ async function createAccount(username, passwordHash, cls) {
   const doc = {
     username, passwordHash, cls,
     level: 1, xp: 0, gold: 0, potions: 1, speedPotions: 0,
-    upgDmg: 0, upgHp: 0, upgSpeed: 0, upgLuck: 0, quests: [],
+    upgDmg: 0, upgHp: 0, upgSpeed: 0, upgLuck: 0, upgMagnet: 0, quests: [],
     inventory: [], equipment: {}, skills: {}, essence: 0, cosmetics: {}, pet: null,
     stats: {}, achievements: [], daily: {}, friends: [], guild: null,
     keys: 0, prestige: 0, season: { id: '', points: 0 }, week: { id: '', points: 0 }, bossBest: {},
@@ -107,7 +107,7 @@ async function saveAccountProgress(p) {
       { username: p.username },
       { $set: {
         level: p.level, xp: p.xp, gold: p.gold, potions: p.potions, speedPotions: p.speedPotions, cls: p.cls,
-        upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, quests: p.quests || [],
+        upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0, quests: p.quests || [],
         inventory: p.inventory || [], equipment: p.equipment || {}, skills: p.skills || {}, essence: p.essence || 0,
         cosmetics: p.cosmetics || {}, pet: p.pet || null, stats: p.stats || {}, achievements: p.achievements || [], daily: p.daily || {}, friends: p.friends || [], guild: p.guild || null, displayName: p.name || p.username,
         keys: p.keys || 0, prestige: p.prestige || 0, season: p.season || { id: '', points: 0 },
@@ -554,15 +554,16 @@ const SHOP_ITEMS = {
   dmg: { label: '⚔️ Waffe schärfen (+2 Schaden)', cat: 'upgrades', baseCost: 25, scale: 20, maxCount: 10 },
   hp: { label: '🛡️ Rüstung verstärken (+15 max. HP)', cat: 'upgrades', baseCost: 25, scale: 20, maxCount: 10 },
   speed: { label: '👢 Leichtere Stiefel (+Tempo)', cat: 'upgrades', baseCost: 30, scale: 25, maxCount: 5 },
-  luck: { label: '🍀 Glücksstein (+seltenere Beute)', cat: 'upgrades', baseCost: 40, scale: 30, maxCount: 8 }
+  luck: { label: '🍀 Glücksstein (+seltenere Beute)', cat: 'upgrades', baseCost: 40, scale: 30, maxCount: 8 },
+  magnet: { label: '🧲 Größerer Magnet (+15 Einsammelradius)', cat: 'upgrades', baseCost: 60, scale: 45, maxCount: 5 }
 };
-const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck' };
+const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet' };
 // Trinkgeld-Link: hier die eigene Ko-fi-URL eintragen (z.B. 'https://ko-fi.com/name').
 // Solange leer, wird die Trinkgeld-Sektion im Shop ausgeblendet.
 const DONATE_LINKS = { kofi: '' };
 // Discord-Einladungslink (z.B. 'https://discord.gg/xyz') – wird im Spiel angezeigt, sobald gesetzt.
 const DISCORD_INVITE = 'https://discord.gg/xe793t62a2';
-const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch' };
+const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch', bow: 'verbeugt sich', clap: 'klatscht', hug: 'umarmt' };
 function dailyDealKey() {
   const day = Math.floor(Date.now() / 86400000);
   const keys = Object.keys(SHOP_ITEMS);
@@ -2362,6 +2363,7 @@ io.on('connection', (socket) => {
         upgHp: account.upgHp || 0,
         upgSpeed: account.upgSpeed || 0,
         upgLuck: account.upgLuck || 0,
+        upgMagnet: account.upgMagnet || 0,
         isAdmin: ADMIN_USERNAMES.has(username),
         role: roleFor(username, account),
         abilityReadyAt: 0,
@@ -3313,7 +3315,7 @@ io.on('connection', (socket) => {
       saveAccountProgress(p);
       return notice(p, `Dein Name ist jetzt ${nn}.`);
     }
-    if (text === '/help' || text === '/hilfe') { return notice(p, 'Chat: /nick Name · /me Aktion · /roll · /flip · /time · /stats · Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute'); }
+    if (text === '/help' || text === '/hilfe') { return notice(p, 'Chat: /nick Name · /me Aktion · /roll · /flip · /time · /stats · Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute /bow /clap /hug · /top · /gc = Gildenchat'); }
     if (text === '/top' || text === '/rangliste') {
       const top = Object.values(players).filter(o => o && o.username).sort((a, b) => (b.level - a.level) || (b.season.points - a.season.points)).slice(0, 5);
       if (!top.length) return;
@@ -3607,7 +3609,7 @@ function tick() {
     for (const iid in items) {
       const it = items[iid];
       if ((it.zone || DEFAULT_TIER_KEY) !== p.zone) continue;
-      if (dist(p.x, p.y, it.x, it.y) < (p.magnet ? 70 : 20)) {
+      if (dist(p.x, p.y, it.x, it.y) < (p.magnet ? 70 : 20) + 15 * (p.upgMagnet || 0)) {
         if (it.type === 'gold') { const g = Math.round(it.amount * goldBonus(p)); p.gold += g; p.stats.goldEarned += g; questProgress(p, 'gold', g); checkAchievements(p); }
         else if (it.type === 'potion') p.potions += 1;
         delete items[iid];
@@ -3746,7 +3748,7 @@ function fullOf(p) {
   return Object.assign(leanOf(p), {
     xp: p.xp, xpNext: p.xpNext, gold: p.gold, potions: p.potions, speedPotions: p.speedPotions,
     speedBoostUntil: p.speedBoostUntil, abilityReadyAt: p.abilityReadyAt || 0, essence: p.essence, critUntil: p.critUntil || 0,
-    upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0,
+    upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0,
     keys: p.keys || 0, ability2ReadyAt: p.ability2ReadyAt || 0, guardUntil: p.guardUntil || 0, seasonPts: p.season ? p.season.points : 0,
     bossBest: p.bossBest || {}
   });
