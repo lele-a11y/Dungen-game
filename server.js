@@ -564,7 +564,7 @@ const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck
 const DONATE_LINKS = { kofi: '' };
 // Discord-Einladungslink (z.B. 'https://discord.gg/xyz') – wird im Spiel angezeigt, sobald gesetzt.
 const DISCORD_INVITE = 'https://discord.gg/xe793t62a2';
-const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch', bow: 'verbeugt sich', clap: 'klatscht', hug: 'umarmt', point: 'zeigt', no: 'schüttelt den Kopf', yes: 'nickt' };
+const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch', bow: 'verbeugt sich', clap: 'klatscht', hug: 'umarmt', point: 'zeigt', no: 'schüttelt den Kopf', yes: 'nickt', facepalm: 'facepalmt', mindblown: 'ist sprachlos', slowclap: 'klatscht langsam' };
 function dailyDealKey() {
   const day = Math.floor(Date.now() / 86400000);
   const keys = Object.keys(SHOP_ITEMS);
