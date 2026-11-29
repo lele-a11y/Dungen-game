@@ -2011,7 +2011,7 @@ function sendChatText(ct) {
   if (emoteKey) { socket.emit('emote', emoteKey.slice(1)); return; }
   if (ct.toLowerCase() === '/stats' && profile) {
     const s = profile.stats || {};
-    addChat(`⚔️ ${s.kills || 0} Monster · 👑 ${s.bossKills || 0} Bosse · 🥊 ${s.pvpKills || 0} PvP · ⚔️ ${s.duelWins || 0} Duelle · 📦 ${s.chests || 0} Truhen · 🏅 ${(profile.achievements || []).length}/${DEFS.achievements.length} Erfolge`);
+    addChat(`⚔️ ${s.kills || 0} Monster · 👑 ${s.bossKills || 0} Bosse · 🥊 ${s.pvpKills || 0} PvP · ⚔️ ${s.duelWins || 0} Duelle · 📦 ${s.chests || 0} Truhen · 🔥 ${s.streak || 0} Serie · 🏅 ${(profile.achievements || []).length}/${DEFS.achievements.length} Erfolge`);
     return;
   }
   if (ct.startsWith('/gc ')) { if (ct.slice(4).trim()) socket.emit('guildChat', ct.slice(4).trim()); }

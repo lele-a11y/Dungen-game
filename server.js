@@ -1067,6 +1067,7 @@ function applyPvpDamage(target, dmg, attacker) {
     target.dead = true;
     target.deadBy = attacker && attacker !== target ? attacker.name : 'einem Spieler';
     target.killStreak = 0;
+    target.stats.streak = 0;
     io.to(target.id).emit('died', { by: target.deadBy });
     setTimeout(() => respawnPlayer(target), 2000);
     if (attacker && attacker !== target) { attacker.stats.pvpKills++; addSeasonPoints(attacker, 5); questProgress(attacker, 'pvp', 1); checkAchievements(attacker); }
@@ -1202,6 +1203,7 @@ function onMonsterKilled(m, killer) {
     grantXp(killer, xpAmount);
     killer.stats.kills++;
     killer.killStreak = (killer.killStreak || 0) + 1;
+    killer.stats.streak = killer.killStreak;
     if (killer.killStreak % 10 === 0) {
       const bonus = 20 * killer.killStreak;
       killer.gold += bonus;
@@ -1892,6 +1894,7 @@ function damagePlayer(target, dmg, src) {
     target.fx = {};
     target.deadBy = src || null;
     target.killStreak = 0;
+    target.stats.streak = 0;
     io.to(target.id).emit('died', { by: src || null });
     setTimeout(() => respawnPlayer(target), 3000);
   }
