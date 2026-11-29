@@ -111,7 +111,7 @@ async function saveAccountProgress(p) {
         inventory: p.inventory || [], equipment: p.equipment || {}, skills: p.skills || {}, essence: p.essence || 0,
         cosmetics: p.cosmetics || {}, pet: p.pet || null, stats: p.stats || {}, achievements: p.achievements || [], daily: p.daily || {}, friends: p.friends || [], guild: p.guild || null, displayName: p.name || p.username,
         keys: p.keys || 0, prestige: p.prestige || 0, season: p.season || { id: '', points: 0 },
-        week: p.week || { id: '', points: 0 }, bossBest: p.bossBest || {},
+        week: p.week || { id: '', points: 0 }, bossBest: p.bossBest || {}, fortuneDay: p.fortuneDay || '',
         storage: p.storage || { items: [], gold: 0, essence: 0, potions: 0, speedPotions: 0 },
         dailyQuest: p.dailyQuest || null
       } }
@@ -481,7 +481,8 @@ const TOWN_NPCS = [
   { id: 'rebirth', name: 'Meister der Wiedergeburt', icon: '⭐', panel: 'rebirth', ...tileCenter(20, 5) },
   { id: 'craft',   name: 'Werkstatt',           icon: '🔨', panel: 'craft',   ...tileCenter(20, 18) },
   { id: 'joker',   name: 'Gaukler Finn',        icon: '🤡', panel: 'buff',    ...tileCenter(35, 11) },
-  { id: 'depot',   name: 'Verwalterin Lyra',    icon: '📦', panel: 'depot',   ...tileCenter(26, 11) }
+  { id: 'depot',   name: 'Verwalterin Lyra',    icon: '📦', panel: 'depot',   ...tileCenter(26, 11) },
+  { id: 'fortune', name: 'Wahrsagerin Zora',    icon: '🔮', panel: 'fortune', ...tileCenter(14, 11) }
 ];
 
 function mapFor(zone) {
@@ -1638,6 +1639,7 @@ function profileFromAccount(a) {
     guild: typeof a.guild === 'string' ? a.guild.slice(0, 40) : null,
     friends: (Array.isArray(a.friends) ? a.friends : []).filter(x => typeof x === 'string' && x.length >= 3 && x.length <= 20).slice(0, 50),
     daily: { last: a.daily && typeof a.daily.last === 'string' ? a.daily.last : '', streak: Math.max(0, Number(a.daily && a.daily.streak) || 0) },
+    fortuneDay: typeof a.fortuneDay === 'string' ? a.fortuneDay : '',
     dailyQuest: sanitizeDailyQuest(a.dailyQuest),
     keys: Math.max(0, Math.min(99, Number(a.keys) || 0)),
     prestige: Math.max(0, Math.min(PRESTIGE_MAX, Number(a.prestige) || 0)),
@@ -2203,13 +2205,13 @@ async function loadGuild(key) {
 }
 async function saveGuild(g) {
   const b = guildBank(g);
-  if (guildsCol) await guildsCol.updateOne({ key: g.key }, { $set: { name: g.name, tag: g.tag, leader: g.leader, members: g.members, xp: g.xp || 0, level: guildLevel(g), bank: { items: b.items, gold: b.gold } } });
+  if (guildsCol) await guildsCol.updateOne({ key: g.key }, { $set: { name: g.name, tag: g.tag, leader: g.leader, members: g.members, xp: g.xp || 0, level: guildLevel(g), color: g.color || null, bank: { items: b.items, gold: b.gold } } });
 }
 function guildOnline(g) { return g.members.map(u => findOnline(u)).filter(Boolean); }
 function sendGuild(p) {
   const g = p.guild && guildCache.get(p.guild);
   io.to(p.id).emit('guild', g ? {
-    name: g.name, tag: g.tag, leader: g.leader, you: p.username,
+    name: g.name, tag: g.tag, leader: g.leader, you: p.username, color: g.color || null,
     level: guildLevel(g), xp: g.xp || 0,
     members: g.members.map(u => { const o = findOnline(u); return { username: u, online: !!o, name: o ? o.name : null, level: o ? o.level : null }; })
   } : null);
@@ -3018,7 +3020,8 @@ io.on('connection', (socket) => {
     if (await guildsCol.findOne({ key })) return notice(p, 'Diesen Gildennamen gibt es schon.');
     if (await guildsCol.findOne({ tag })) return notice(p, 'Dieses Kürzel ist schon vergeben.');
     if (p.guild || !players[socket.id]) return;
-    const g = { key, name, tag, leader: p.username, members: [p.username], createdAt: new Date() };
+    const g = { key, name, tag, leader: p.username, members: [p.username], createdAt: new Date(),
+      color: (d && typeof d.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(d.color)) ? d.color : null };
     try { await guildsCol.insertOne(g); } catch (err) { return notice(p, 'Die Gilde konnte nicht gegründet werden.'); }
     guildCache.set(key, g);
     p.gold -= GUILD_COST;
@@ -3243,6 +3246,34 @@ io.on('connection', (socket) => {
     const txt = EMOTES[e];
     if (!p || !txt) return;
     io.emit('emote', { name: p.name, text: txt });
+  });
+
+  // ---- Wahrsagerin Zora: einmal pro Tag ein Glueckssegen ----
+  socket.on('fortuneBuff', () => {
+    const p = players[socket.id];
+    if (!p || p.dead || p.zone !== 'town') return;
+    const today = new Date().toDateString();
+    if (p.fortuneDay === today) return notice(p, '🔮 Zora: „Das Schicksal hat heute schon für dich gesprochen."');
+    p.fortuneDay = today;
+    saveAccountProgress(p);
+    const roll = Math.random();
+    if (roll < 0.2) {
+      p.hp = p.maxHp;
+      notice(p, '🔮 Zora: „Die Karten zeigen Heilung." — vollständig geheilt!');
+    } else if (roll < 0.4) {
+      p.gold += 150;
+      notice(p, '🔮 Zora: „Reichtum naht." — 150 Gold!');
+    } else if (roll < 0.6) {
+      p.essence += 20;
+      notice(p, '🔮 Zora: „Uralte Magie." — 20 Essenz!');
+    } else if (roll < 0.8) {
+      p.critUntil = Date.now() + 90000;
+      notice(p, '🔮 Zora: „Das Schwert ist dein Freund." — 90s Garantie-Krit!');
+    } else {
+      p.potions += 3; p.speedPotions += 2;
+      notice(p, '🔮 Zora: „Vorräte für die Reise." — 3 Heil- + 2 Tempo-Tränke!');
+    }
+    io.to(p.id).emit('abilityFx', { type: 'nova', x: p.x, y: p.y, r: 70, zone: p.zone });
   });
 
   socket.on('setMagnet', (on) => {
@@ -3687,6 +3718,7 @@ function leanOf(p) {
     pet: p.pet, px: p.petPos ? Math.round(p.petPos.x) : null, py: p.petPos ? Math.round(p.petPos.y) : null,
     fx: fxFlags(p),
     tag: p.guildTag || null,
+    guildColor: (p.guild && guildCache.get(p.guild) && guildCache.get(p.guild).color) || null,
     role: p.role || null,
     prestige: p.prestige || 0,
     party: p.partyId || null,
