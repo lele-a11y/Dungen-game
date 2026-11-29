@@ -3314,6 +3314,12 @@ io.on('connection', (socket) => {
       return notice(p, `Dein Name ist jetzt ${nn}.`);
     }
     if (text === '/help' || text === '/hilfe') { return notice(p, 'Chat: /nick Name · /me Aktion · /roll · /flip · /time · /stats · Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute'); }
+    if (text === '/top' || text === '/rangliste') {
+      const top = Object.values(players).filter(o => o && o.username).sort((a, b) => (b.level - a.level) || (b.season.points - a.season.points)).slice(0, 5);
+      if (!top.length) return;
+      io.emit('chat', { name: '🏆 Rangliste', text: top.map((o, i) => `${i + 1}. ${o.name} (Lv ${o.level})`).join(' · ') });
+      return;
+    }
     if (text === '/roll') { io.emit('chat', { name: p.name, text: 'würfelt ' + (1 + Math.floor(Math.random() * 100)) + '!' }); return; }
     if (text === '/time') { io.emit('chat', { name: p.name, text: 'es ist ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) }); return; }
     if (text === '/me') { return notice(p, 'Nutze /me <Aktion>, z.B. /me lacht.'); }
