@@ -89,7 +89,7 @@ async function createAccount(username, passwordHash, cls) {
   const doc = {
     username, passwordHash, cls,
     level: 1, xp: 0, gold: 0, potions: 1, speedPotions: 0,
-    upgDmg: 0, upgHp: 0, upgSpeed: 0, upgLuck: 0, upgMagnet: 0, quests: [],
+    upgDmg: 0, upgHp: 0, upgSpeed: 0, upgLuck: 0, upgMagnet: 0, upgCrit: 0, quests: [],
     inventory: [], equipment: {}, skills: {}, essence: 0, cosmetics: {}, pet: null,
     stats: {}, achievements: [], daily: {}, friends: [], guild: null,
     keys: 0, prestige: 0, season: { id: '', points: 0 }, week: { id: '', points: 0 }, bossBest: {},
@@ -107,7 +107,7 @@ async function saveAccountProgress(p) {
       { username: p.username },
       { $set: {
         level: p.level, xp: p.xp, gold: p.gold, potions: p.potions, speedPotions: p.speedPotions, cls: p.cls,
-        upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0, quests: p.quests || [],
+        upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0, upgCrit: p.upgCrit || 0, quests: p.quests || [],
         inventory: p.inventory || [], equipment: p.equipment || {}, skills: p.skills || {}, essence: p.essence || 0,
         cosmetics: p.cosmetics || {}, pet: p.pet || null, stats: p.stats || {}, achievements: p.achievements || [], daily: p.daily || {}, friends: p.friends || [], guild: p.guild || null, displayName: p.name || p.username,
         keys: p.keys || 0, prestige: p.prestige || 0, season: p.season || { id: '', points: 0 },
@@ -544,7 +544,7 @@ function recomputeStats(p) {
   p.maxHp = Math.round((base.maxHp + p.upgHp * 15 + eq.hp) * vit * pm);
   p.dmg = Math.round((base.dmg + Math.round((p.upgDmg * 2 + eq.dmg) * dmgScale(p.cls))) * pm);
   p.speed = CLASSES[p.cls].speed + p.upgSpeed * 0.12 + eq.speed;
-  p.critBonus = Math.min(0.5, eq.crit);
+  p.critBonus = Math.min(0.5, eq.crit + 0.02 * (p.upgCrit || 0));
   p.hp = Math.min(p.hp, p.maxHp);
 }
 
@@ -555,9 +555,10 @@ const SHOP_ITEMS = {
   hp: { label: '🛡️ Rüstung verstärken (+15 max. HP)', cat: 'upgrades', baseCost: 25, scale: 20, maxCount: 10 },
   speed: { label: '👢 Leichtere Stiefel (+Tempo)', cat: 'upgrades', baseCost: 30, scale: 25, maxCount: 5 },
   luck: { label: '🍀 Glücksstein (+seltenere Beute)', cat: 'upgrades', baseCost: 40, scale: 30, maxCount: 8 },
-  magnet: { label: '🧲 Größerer Magnet (+15 Einsammelradius)', cat: 'upgrades', baseCost: 60, scale: 45, maxCount: 5 }
+  magnet: { label: '🧲 Größerer Magnet (+15 Einsammelradius)', cat: 'upgrades', baseCost: 60, scale: 45, maxCount: 5 },
+  crit: { label: '🎯 Scharfes Auge (+2% Krit-Chance)', cat: 'upgrades', baseCost: 80, scale: 60, maxCount: 10 }
 };
-const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet' };
+const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet', crit: 'upgCrit' };
 // Trinkgeld-Link: hier die eigene Ko-fi-URL eintragen (z.B. 'https://ko-fi.com/name').
 // Solange leer, wird die Trinkgeld-Sektion im Shop ausgeblendet.
 const DONATE_LINKS = { kofi: '' };
@@ -2387,6 +2388,7 @@ io.on('connection', (socket) => {
         upgSpeed: account.upgSpeed || 0,
         upgLuck: account.upgLuck || 0,
         upgMagnet: account.upgMagnet || 0,
+        upgCrit: account.upgCrit || 0,
         isAdmin: ADMIN_USERNAMES.has(username),
         role: roleFor(username, account),
         abilityReadyAt: 0,
@@ -3781,7 +3783,7 @@ function fullOf(p) {
   return Object.assign(leanOf(p), {
     xp: p.xp, xpNext: p.xpNext, gold: p.gold, potions: p.potions, speedPotions: p.speedPotions,
     speedBoostUntil: p.speedBoostUntil, abilityReadyAt: p.abilityReadyAt || 0, essence: p.essence, critUntil: p.critUntil || 0,
-    upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0,
+    upgDmg: p.upgDmg, upgHp: p.upgHp, upgSpeed: p.upgSpeed, upgLuck: p.upgLuck || 0, upgMagnet: p.upgMagnet || 0, upgCrit: p.upgCrit || 0,
     keys: p.keys || 0, ability2ReadyAt: p.ability2ReadyAt || 0, guardUntil: p.guardUntil || 0, seasonPts: p.season ? p.season.points : 0,
     bossBest: p.bossBest || {}
   });

@@ -771,7 +771,7 @@ function renderShop() {
   document.getElementById('shopGold').textContent = me.gold;
   const box = document.getElementById('shopItems');
   box.innerHTML = '';
-  const countKeys = { potion: null, speedpotion: null, dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet' };
+  const countKeys = { potion: null, speedpotion: null, dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet', crit: 'upgCrit' };
   const cats = {};
   for (const key in SHOP_ITEMS) {
     const def = SHOP_ITEMS[key];
