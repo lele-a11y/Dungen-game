@@ -493,7 +493,7 @@
     <h2 style="margin:0 0 10px; color:var(--accent); font-size:18px; text-align:center;">🧭 Sonstiges</h2>
     <div style="font-size:13px; line-height:1.7;">
       <p style="margin:6px 0;"><b>Leo's Dungeon RPG</b> · v1.0<br><span class="muted">Ein Echtzeit-Multiplayer-Dungeon-RPG.</span></p>
-      <p style="margin:6px 0;" class="muted">Chat-Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute /bow /clap /hug · /stats · /roll /flip /time · /top · /nick Name · /me Aktion · /gc <Nachricht> (Gilde) · /g <Nachricht> (Gruppe) · /help</p>
+      <p style="margin:6px 0;" class="muted">Chat-Emotes: /wave /dance /cheer /cry /laugh /flex /gg /hello /shrug /tableflip /yawn /salute /bow /clap /hug /point /no /yes /facepalm /mindblown /slowclap · /stats · /roll /flip /time · /top · /duel Name · /nick Name · /me Aktion · /gc <Nachricht> (Gilde) · /g <Nachricht> (Gruppe) · /help</p>
       <p style="margin:6px 0;" id="miscTip" class="muted"></p>
       <div style="display:flex; gap:8px; margin-top:10px;">
         <button class="menuOption" id="miscDiscord" style="flex:1;">💬 Discord</button>
@@ -771,7 +771,7 @@ function renderShop() {
   document.getElementById('shopGold').textContent = me.gold;
   const box = document.getElementById('shopItems');
   box.innerHTML = '';
-  const countKeys = { potion: null, speedpotion: null, dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet' };
+  const countKeys = { potion: null, speedpotion: null, dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck', magnet: 'upgMagnet', crit: 'upgCrit' };
   const cats = {};
   for (const key in SHOP_ITEMS) {
     const def = SHOP_ITEMS[key];
@@ -2004,7 +2004,7 @@ function bindInput() {
   document.getElementById('mAbility2').addEventListener('touchstart', (e) => { e.preventDefault(); socket.emit('ability2'); }, { passive: false });
 }
 
-const EMOTE_CMDS = { '/wave': 'winkt', '/dance': 'tanzt', '/cheer': 'jubelt', '/cry': 'weint', '/laugh': 'lacht', '/flex': 'posiert', '/gg': 'gratuliert', '/hello': 'grüßt', '/shrug': 'schulterzuckt', '/tableflip': 'schlägt den Tisch um', '/yawn': 'gähnt', '/salute': 'grüßt militärisch', '/bow': 'verbeugt sich', '/clap': 'klatscht', '/hug': 'umarmt' };
+const EMOTE_CMDS = { '/wave': 'winkt', '/dance': 'tanzt', '/cheer': 'jubelt', '/cry': 'weint', '/laugh': 'lacht', '/flex': 'posiert', '/gg': 'gratuliert', '/hello': 'grüßt', '/shrug': 'schulterzuckt', '/tableflip': 'schlägt den Tisch um', '/yawn': 'gähnt', '/salute': 'grüßt militärisch', '/bow': 'verbeugt sich', '/clap': 'klatscht', '/hug': 'umarmt', '/point': 'zeigt', '/no': 'schüttelt den Kopf', '/yes': 'nickt', '/facepalm': 'facepalmt', '/mindblown': 'ist sprachlos', '/slowclap': 'klatscht langsam' };
 function sendChatText(ct) {
   if (!ct) return;
   const emoteKey = Object.keys(EMOTE_CMDS).find(c => ct.toLowerCase() === c);
@@ -2329,6 +2329,29 @@ function drawCat(px, py, s, t) {
   for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(9.5, sd * 1.6, 0.8, 0, TAU); ctx.fill(); }
   ctx.strokeStyle = '#8a5a2b'; ctx.lineWidth = 0.8;
   for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-7, sd * 2); ctx.lineTo(-13, sd * 4.5); ctx.stroke(); }
+  ctx.restore();
+}
+
+function drawOwl(px, py, s, t) {
+  const moving = s.mv > 0.25;
+  const ang = Math.atan2(s.fy, s.fx);
+  drawShadow(px, py + 6, 8, 3);
+  ctx.save();
+  ctx.translate(px, py); ctx.rotate(ang);
+  const flap = Math.sin(t / (moving ? 90 : 400)) * (moving ? 0.5 : 0.15);
+  ctx.fillStyle = '#7a5a9e';
+  for (const sd of [-1, 1]) { ctx.save(); ctx.rotate(sd * (0.5 + flap * 0.4)); ctx.beginPath(); ctx.ellipse(0, sd * 7, 4.5, 2.2, 0, 0, TAU); ctx.fill(); ctx.restore(); }
+  const g = ctx.createLinearGradient(0, -6, 0, 6);
+  g.addColorStop(0, '#9b7ec4'); g.addColorStop(1, '#5d4480');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0, 7, 8, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#c9b8e8'; ctx.beginPath(); ctx.ellipse(0, 3, 4.5, 4.5, 0, 0, TAU); ctx.fill();
+  for (const sd of [-1, 1]) { ctx.fillStyle = '#e8c34a'; ctx.beginPath(); ctx.arc(3, sd * 3.5, 2.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#20232a'; ctx.beginPath(); ctx.arc(3.8, sd * 3.5, 1.2, 0, TAU); ctx.fill(); }
+  ctx.fillStyle = '#e8a93c'; ctx.beginPath(); ctx.moveTo(7, -1.2); ctx.lineTo(10, 0); ctx.lineTo(7, 1.2); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#5d4480';
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(-4, sd * 6); ctx.lineTo(-5, sd * 9.5); ctx.lineTo(-1.5, sd * 7); ctx.closePath(); ctx.fill(); }
+  const step = moving ? Math.sin(t / 60) * 1.5 : 0;
+  ctx.fillStyle = '#e8a93c';
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.arc(sd * 2.5, 7 + step * sd * 0.5, 1.4, 0, TAU); ctx.fill(); }
   ctx.restore();
 }
 
@@ -2796,7 +2819,7 @@ function render() {
       const ps = smoothPos('w' + p.id, p.px, p.py, k);
       if (ps.mv < 0.15) { const dx = s.x - ps.x, dy = s.y - ps.y, d = Math.hypot(dx, dy) || 1; ps.fx = dx / d; ps.fy = dy / d; }
       const psx = ps.x - camX, psy = ps.y - camY;
-      list.push({ y: psy, fn: () => (p.pet === 'cat' ? drawCat(psx, psy, ps, now) : drawWolf(psx, psy, ps, now)) });
+      list.push({ y: psy, fn: () => (p.pet === 'cat' ? drawCat(psx, psy, ps, now) : p.pet === 'eule' ? drawOwl(psx, psy, ps, now) : drawWolf(psx, psy, ps, now)) });
     }
     list.push({ y: sy + 0.5, fn: () => drawHero(p, sx, sy, s, now) });
   }
