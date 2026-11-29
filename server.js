@@ -535,7 +535,7 @@ const UPG_KEYS = { dmg: 'upgDmg', hp: 'upgHp', speed: 'upgSpeed', luck: 'upgLuck
 const DONATE_LINKS = { kofi: '' };
 // Discord-Einladungslink (z.B. 'https://discord.gg/xyz') – wird im Spiel angezeigt, sobald gesetzt.
 const DISCORD_INVITE = 'https://discord.gg/xe793t62a2';
-const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt' };
+const EMOTES = { wave: 'winkt', dance: 'tanzt', cheer: 'jubelt', cry: 'weint', laugh: 'lacht', flex: 'posiert', gg: 'gratuliert', hello: 'grüßt', shrug: 'schulterzuckt', tableflip: 'schlägt den Tisch um', yawn: 'gähnt', salute: 'grüßt militärisch' };
 function dailyDealKey() {
   const day = Math.floor(Date.now() / 86400000);
   const keys = Object.keys(SHOP_ITEMS);
@@ -1465,6 +1465,7 @@ const ACHIEVEMENTS = [
   { id: 'r10', name: 'Raid-Veteran', desc: '10 Raid-Bosse besiegen', stat: 'raidKills', thr: 10, gold: 8000 },
   { id: 'pr1', name: 'Wiedergeboren', desc: 'Die Wiedergeburt abschließen', stat: 'prestige', thr: 1, gold: 2000 },
   { id: 'l75', name: 'Hochburgbezwinger', desc: 'Level 75 erreichen', stat: 'level', thr: 75, gold: 6000 },
+  { id: 'l100', name: 'Legende', desc: 'Level 100 erreichen', stat: 'level', thr: 100, gold: 10000 },
   { id: 'k25000', name: 'Vernichter', desc: '25000 Monster besiegen', stat: 'kills', thr: 25000, gold: 12000 },
   { id: 'b100', name: 'Legendärer Jäger', desc: '100 Bosse besiegen', stat: 'bossKills', thr: 100, gold: 15000 },
   { id: 'c250', name: 'Kistenkönig', desc: '250 Truhen öffnen', stat: 'chests', thr: 250, gold: 5000 },
@@ -1502,7 +1503,11 @@ const COSMETICS = {
     pumpkin: { name: 'Kürbis', icon: '🎃', price: 300 },
     halo:    { name: 'Heiligenschein', icon: '😇', price: 250 },
     crown2:  { name: 'Goldene Krone', icon: '💛', price: 800 },
-    wizard2: { name: 'Runehut', icon: '🔮', price: 500 }
+    wizard2: { name: 'Runehut', icon: '🔮', price: 500 },
+    xmas:    { name: 'Weihnachtsbaum', icon: '🎄', price: 350 },
+    snowman: { name: 'Schneemann', icon: '⛄', price: 300 },
+    scarf:   { name: 'Winterschal', icon: '🧣', price: 280 },
+    santa:   { name: 'Weihnachtsmann', icon: '🎅', price: 400 }
   }
 };
 const PETS = {
