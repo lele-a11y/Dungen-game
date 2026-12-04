@@ -702,11 +702,27 @@
       <div id="discordLinkWrap" style="display:none; margin-top:10px; text-align:center;">
         <a id="discordLink" href="#" target="_blank" rel="noopener" style="color:#8ab4ff; font-size:13px;">💬 Discord beitreten</a>
       </div>
+      <div id="discordBadge" style="display:none; margin-top:8px; text-align:center; color:#8ab4ff; font-size:12px;">🎮 Läuft als Discord-Aktivität</div>
     </div>
   </div>
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
+<script type="module">
+  // Discord Activity: laeuft das Spiel im Sprachkanal, muessen alle Requests
+  // ueber die Proxy-Domain *.discordsays.com laufen.
+  import { DiscordSDK } from 'https://esm.sh/@discord/embedded-app-sdk';
+  (async () => {
+    try {
+      const sdk = new DiscordSDK('1578509778433343679');
+      await sdk.ready();
+      window.__isDiscordActivity = true;
+      window.__socketBase = 'https://1578509778433343679.discordsays.com';
+      const badge = document.getElementById('discordBadge');
+      if (badge) badge.style.display = 'inline-block';
+    } catch (e) { /* nicht in Discord */ }
+  })();
+</script>
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
@@ -1714,7 +1730,7 @@ function startGame() {
 
   document.getElementById('playBtn').disabled = true;
 
-  socket = io();
+  socket = window.__socketBase ? io(window.__socketBase) : io();
   socket.on('authError', (msg) => {
     msgBox.textContent = msg;
     document.getElementById('playBtn').disabled = false;
@@ -2637,7 +2653,7 @@ function ensureVignette() {
 function updateBossHud(s, me) {
   const el = document.getElementById('bossHud');
   if (!el) return;
-  const boss = (s.monsters || []).find(m => (m.type === 'boss' || m.type === 'raidboss') && m.maxHp);
+  const boss = (s.monsters || []).find(m => m.type === 'boss' && m.maxHp); // raidboss hat eigene Leiste (#raidBar)
   if (boss && me && !me.dead) {
     el.style.display = 'block';
     document.getElementById('bossHudTxt').textContent = '👑 ' + (boss.name || 'Boss') + (boss.enraged ? ' 😡' : '');
