@@ -718,7 +718,12 @@
       window.__socketBase = 'https://1578509778433343679.discordsays.com';
       const badge = document.getElementById('discordBadge');
       if (badge) badge.style.display = 'inline-block';
-    } catch (e) { console.error('Discord SDK error:', e); /* nicht in Discord */ }
+      console.log('Discord Activity SDK ready');
+    } catch (e) {
+      console.warn('Discord SDK nicht verfuegbar (normal ausserhalb Discord):', e);
+      window.__isDiscordActivity = false;
+      window.__socketBase = null;
+    }
   })();
 </script>
 <script>
