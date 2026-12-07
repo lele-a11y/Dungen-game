@@ -718,8 +718,8 @@
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
-<script type="module">
-  // Discord SDK komplett optional - faellt zurueck auf normalen Socket wenn nicht verfuegbar
+<!-- Discord SDK vorerst deaktiviert zum Testen -->
+<!-- <script type="module">
   try {
     const { DiscordSDK } = await import('https://cdn.jsdelivr.net/npm/@discord/embedded-app-sdk@1.0.2/dist/index.js');
     const sdk = new DiscordSDK('1578509778433343679');
@@ -732,7 +732,7 @@
     window.__isDiscordActivity = false;
     window.__socketBase = null;
   }
-</script>
+</script> -->
 <script>
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
