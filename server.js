@@ -43,7 +43,8 @@ app.use((req, res, next) => {
 
 // Ko-fi-Spenden-Webhook: setzt supporter:true auf dem Account (Username = Ko-fi-Name oder E-Mail-Präfix)
 const KOFI_WEBHOOK_TOKEN = process.env.KOFI_WEBHOOK_TOKEN || '';
-app.post('/api/kofi-webhook', express.json(), async (req, res) => {
+app.get('/ping', (req, res) => res.send('pong'));
+app.get('/api/kofi-webhook', express.json(), async (req, res) => {
   if (!KOFI_WEBHOOK_TOKEN) return res.status(404).end();
   const d = req.body || {};
   if (d.verification_token !== KOFI_WEBHOOK_TOKEN) return res.status(403).end();

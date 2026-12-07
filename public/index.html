@@ -709,9 +709,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
-  // Discord Activity: laeuft das Spiel im Sprachkanal, muessen alle Requests
-  // ueber die Proxy-Domain *.discordsays.com laufen.
-  import { DiscordSDK } from 'https://esm.sh/@discord/embedded-app-sdk';
+  import { DiscordSDK } from 'https://cdn.jsdelivr.net/npm/@discord/embedded-app-sdk@1.0.2/dist/index.js';
   (async () => {
     try {
       const sdk = new DiscordSDK('1578509778433343679');
@@ -720,7 +718,12 @@
       window.__socketBase = 'https://1578509778433343679.discordsays.com';
       const badge = document.getElementById('discordBadge');
       if (badge) badge.style.display = 'inline-block';
-    } catch (e) { /* nicht in Discord */ }
+      console.log('Discord Activity SDK ready');
+    } catch (e) {
+      console.warn('Discord SDK nicht verfuegbar (normal ausserhalb Discord):', e);
+      window.__isDiscordActivity = false;
+      window.__socketBase = null;
+    }
   })();
 </script>
 <script>
