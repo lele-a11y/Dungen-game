@@ -719,53 +719,19 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script type="module">
-  import { DiscordSDK } from 'https://cdn.jsdelivr.net/npm/@discord/embedded-app-sdk@1.0.2/dist/index.js';
-  (async () => {
-    try {
-      const sdk = new DiscordSDK('1578509778433343679');
-      await sdk.ready();
-      window.__isDiscordActivity = true;
-      window.__socketBase = 'https://1578509778433343679.discordsays.com';
-      const badge = document.getElementById('discordBadge');
-      if (badge) badge.style.display = 'inline-block';
-      console.log('Discord Activity SDK ready');
-
-      // Server pruefen bei Discord-Activity
-      const checkServer = async () => {
-        try {
-          const res = await fetch('/ping');
-          if (res.ok) return true;
-        } catch (e) {}
-        return false;
-      };
-
-      const online = await checkServer();
-      if (!online) {
-        const ls = document.getElementById('loadingScreen');
-        const cd = document.getElementById('loadingCountdown');
-        const ss = document.getElementById('startScreen');
-        if (ls && cd && ss) {
-          ls.style.display = 'flex';
-          ss.style.display = 'none';
-          let left = 40;
-          cd.textContent = left;
-          const iv = setInterval(() => {
-            left--;
-            cd.textContent = left;
-            if (left <= 0) {
-              clearInterval(iv);
-              ls.style.display = 'none';
-              ss.style.display = 'block';
-            }
-          }, 1000);
-        }
-      }
-    } catch (e) {
-      console.warn('Discord SDK nicht verfuegbar (normal ausserhalb Discord):', e);
-      window.__isDiscordActivity = false;
-      window.__socketBase = null;
-    }
-  })();
+  // Discord SDK komplett optional - faellt zurueck auf normalen Socket wenn nicht verfuegbar
+  try {
+    const { DiscordSDK } = await import('https://cdn.jsdelivr.net/npm/@discord/embedded-app-sdk@1.0.2/dist/index.js');
+    const sdk = new DiscordSDK('1578509778433343679');
+    await sdk.ready();
+    window.__isDiscordActivity = true;
+    window.__socketBase = 'https://1578509778433343679.discordsays.com';
+    console.log('Discord Activity aktiv');
+  } catch (e) {
+    console.log('Discord SDK nicht verfuegbar - normaler Socket');
+    window.__isDiscordActivity = false;
+    window.__socketBase = null;
+  }
 </script>
 <script>
 const canvas = document.getElementById('gameCanvas');
