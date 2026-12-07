@@ -31,15 +31,15 @@ const io = new Server(server, {
   perMessageDeflate: true
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
-
-// Discord Activity: CORS und X-Frame-Header erlauben Embedding
+// Discord Activity: CORS und X-Frame-Header erlauben Embedding (MUSS vor express.static sein)
 app.use((req, res, next) => {
   res.setHeader('X-Frame-Options', 'ALLOWALL');
   res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://discord.com https://*.discord.com https://discord.gg");
   res.setHeader('Access-Control-Allow-Origin', '*');
   next();
 });
+
+app.use(express.static(path.join(__dirname, 'public')));
 
 // Ko-fi-Spenden-Webhook: setzt supporter:true auf dem Account (Username = Ko-fi-Name oder E-Mail-Präfix)
 const KOFI_WEBHOOK_TOKEN = process.env.KOFI_WEBHOOK_TOKEN || '';
